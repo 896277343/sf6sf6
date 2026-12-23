@@ -1,25 +1,15 @@
-// Define the menu items
 export const mainMenu = {
-  products: "/products",
-  solutions: "/solutions",
-  whyInduction: "/#why-induction",
-  whyUs: "/why-us",
-  industries: "/#industries",
-  contact: "/#quote",
-};
+  Products: "/products",
+  Applications: "/applications",
+  "Factory & Quality": "/factory-quality",
+  Resources: "/resources",
+  Contact: "/contact",
+} as const;
 
 export const contentMenu = {
-  home: "/",
-  products: "/products",
-  fifthGeneration: "/fifth-generation-digital-induction-heating-power-supply",
-  contact: "/contact",
-};
+  "SF6 gas handling guide": "/resources/sf6-gas-handling",
+  "Leak detection guide": "/resources/sf6-leak-detection",
+  "Equipment selection": "/contact",
+} as const;
 
-export const menuLabel = (key: string) =>
-  key === "whyInduction"
-    ? "Why Use Induction"
-    : key === "whyUs"
-      ? "Why Us"
-      : key === "fifthGeneration"
-        ? "5th Generation"
-        : key.charAt(0).toUpperCase() + key.slice(1);
+export const menuLabel = (key: string) => key;

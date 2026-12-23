@@ -1,5 +1,4 @@
 import type { NextConfig } from "next";
-import { legacyRedirects } from "./lib/legacy-redirects";
 
 const wordpressHostname = process.env.WORDPRESS_HOSTNAME;
 const wordpressUrl = process.env.WORDPRESS_URL;
@@ -50,28 +49,11 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
-      {
-        source: "/:path*",
-        has: [{ type: "host", value: "kc-induction.com" }],
-        destination: "https://www.kc-induction.com/:path*",
-        statusCode: 301,
-      },
-      ...legacyRedirects,
-      { source: "/products/sf6-leak-detector", destination: "/products", permanent: true },
-      { source: "/products/sf6-room-monitor", destination: "/products", permanent: true },
-      { source: "/products/sf6-gas-analyzer", destination: "/products", permanent: true },
-      { source: "/products/sf6-gas-filling-cart", destination: "/products", permanent: true },
-      { source: "/products/sf6-gas-filling-kit", destination: "/products", permanent: true },
-      { source: "/products/sf6-gas-fittings", destination: "/products", permanent: true },
-      { source: "/products/sf6-service-carts", destination: "/products", permanent: true },
-      { source: "/products/sf6-regeneration-system", destination: "/products", permanent: true },
-      { source: "/products/mobile-sf6-vacuum-pump-unit", destination: "/products", permanent: true },
-      { source: "/sf6-calculator", destination: "/products", permanent: true },
-      { source: "/projects", destination: "/solutions", permanent: true },
-      { source: "/projects/sf6-gas-handling-and-regeneration-base", destination: "/solutions", permanent: true },
-      { source: "/projects/sf6-gas-handling-for-underground-substation", destination: "/solutions", permanent: true },
-      { source: "/projects/sf6-use-for-gas-insulated-switchgear-manufacturers", destination: "/solutions", permanent: true },
-      { source: "/projects/ultra-high-voltage-sf6-handling-equipment", destination: "/solutions", permanent: true },
+      { source: "/solutions", destination: "/applications", permanent: true },
+      { source: "/why-us", destination: "/factory-quality", permanent: true },
+      { source: "/about", destination: "/factory-quality", permanent: true },
+      { source: "/projects", destination: "/applications", permanent: true },
+      { source: "/projects/:path*", destination: "/applications", permanent: true },
     ];
   },
 };

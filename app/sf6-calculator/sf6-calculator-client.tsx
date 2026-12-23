@@ -7,8 +7,8 @@ import { Calculator, Droplets, Gauge, Ruler, ShieldAlert, Timer } from "lucide-r
 type CalculatorMode = "recovery" | "vacuum" | "density" | "humidity" | "leak" | "units";
 
 const SF6_MOLAR_MASS_KG_PER_MOL = 0.146055;
+const WATER_MOLAR_MASS_KG_PER_MOL = 0.01801528;
 const GAS_CONSTANT = 8.314462618;
-const STANDARD_TEMPERATURE_K = 293.15;
 
 const modes: { id: CalculatorMode; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "recovery", label: "Recovery", icon: Timer },
@@ -56,46 +56,88 @@ function clampPositive(value: number, fallback = 0) {
 }
 
 function format(value: number, digits = 2) {
-  if (!Number.isFinite(value)) return "-";
+  if (!Number.isFinite(value)) return "—";
   return new Intl.NumberFormat("en-US", {
     maximumFractionDigits: digits,
     minimumFractionDigits: value >= 10 ? 0 : Math.min(digits, 2),
   }).format(value);
 }
 
-function sf6DensityKgM3(pressureBarAbs: number, temperatureC: number) {
+export function sf6DensityKgM3(pressureBarAbs: number, temperatureC: number) {
+  if (pressureBarAbs <= 0 || temperatureC <= -273.15) return Number.NaN;
   const pressurePa = pressureBarAbs * 100000;
   const temperatureK = temperatureC + 273.15;
   return (pressurePa * SF6_MOLAR_MASS_KG_PER_MOL) / (GAS_CONSTANT * temperatureK);
 }
 
-function sf6MassKg(volumeLiters: number, pressureBarAbs: number, temperatureC: number) {
+export function sf6MassKg(volumeLiters: number, pressureBarAbs: number, temperatureC: number) {
   return sf6DensityKgM3(pressureBarAbs, temperatureC) * (volumeLiters / 1000);
 }
 
-function saturationVaporPressureHpa(temperatureC: number) {
+export function saturationVaporPressureHpa(temperatureC: number) {
   const overIce = temperatureC < 0;
   const a = overIce ? 22.587 : 17.625;
   const b = overIce ? 273.86 : 243.04;
   return 6.1094 * Math.exp((a * temperatureC) / (b + temperatureC));
 }
 
-function dewPointFromVaporPressureHpa(vaporPressureHpa: number) {
+export function dewPointFromVaporPressureHpa(vaporPressureHpa: number) {
   if (vaporPressureHpa <= 0) return Number.NaN;
   const ratio = Math.log(vaporPressureHpa / 6.1094);
-  return (243.04 * ratio) / (17.625 - ratio);
+  const overIce = vaporPressureHpa < 6.1094;
+  const a = overIce ? 22.587 : 17.625;
+  const b = overIce ? 273.86 : 243.04;
+  return (b * ratio) / (a - ratio);
 }
 
-function ppmvFromDewPoint(dewPointC: number, pressureBarAbs: number) {
+export function ppmvFromDewPoint(dewPointC: number, pressureBarAbs: number) {
   const vaporPressureHpa = saturationVaporPressureHpa(dewPointC);
   const pressureHpa = pressureBarAbs * 1000;
-  return (vaporPressureHpa / Math.max(pressureHpa - vaporPressureHpa, 1)) * 1000000;
+  if (pressureHpa <= vaporPressureHpa) return Number.NaN;
+  return (vaporPressureHpa / pressureHpa) * 1000000;
 }
 
-function dewPointFromPpmv(ppmv: number, pressureBarAbs: number) {
+export function dewPointFromPpmv(ppmv: number, pressureBarAbs: number) {
+  if (ppmv <= 0 || ppmv >= 1000000 || pressureBarAbs <= 0) return Number.NaN;
   const pressureHpa = pressureBarAbs * 1000;
-  const vaporPressureHpa = (pressureHpa * ppmv) / (1000000 + ppmv);
+  const vaporPressureHpa = (pressureHpa * ppmv) / 1000000;
   return dewPointFromVaporPressureHpa(vaporPressureHpa);
+}
+
+export function ppmwFromPpmv(ppmv: number) {
+  if (!Number.isFinite(ppmv) || ppmv < 0 || ppmv >= 1000000) return Number.NaN;
+  const waterMoleFraction = ppmv / 1000000;
+  return 1000000 * waterMoleFraction * WATER_MOLAR_MASS_KG_PER_MOL /
+    (waterMoleFraction * WATER_MOLAR_MASS_KG_PER_MOL + (1 - waterMoleFraction) * SF6_MOLAR_MASS_KG_PER_MOL);
+}
+
+export function recoveryEstimate(volumeLiters: number, pressureBarAbs: number, temperatureC: number, finalVacuumMbarAbs: number, nominalFlowM3h: number) {
+  if (volumeLiters <= 0 || pressureBarAbs <= 0 || temperatureC <= -273.15 || finalVacuumMbarAbs <= 0 || finalVacuumMbarAbs >= pressureBarAbs * 1000 || nominalFlowM3h <= 0) {
+    return { initialMass: Number.NaN, residualMass: Number.NaN, recoveredMass: Number.NaN, recoveryRatio: Number.NaN, timeHours: Number.NaN };
+  }
+  const initialMass = sf6MassKg(volumeLiters, pressureBarAbs, temperatureC);
+  const residualMass = sf6MassKg(volumeLiters, finalVacuumMbarAbs / 1000, temperatureC);
+  const recoveredMass = initialMass - residualMass;
+  return {
+    initialMass, residualMass, recoveredMass,
+    recoveryRatio: recoveredMass / initialMass,
+    timeHours: (volumeLiters / 1000 / nominalFlowM3h) * Math.log((pressureBarAbs * 1000) / finalVacuumMbarAbs),
+  };
+}
+
+export function leakEstimate(initialPpm: number, finalPpm: number, coverVolumeM3: number, objectVolumeM3: number, hours: number, temperatureC: number) {
+  if (initialPpm < 0 || finalPpm < initialPpm || coverVolumeM3 <= objectVolumeM3 || objectVolumeM3 < 0 || hours <= 0 || temperatureC <= -273.15) {
+    return { deltaPpm: Number.NaN, leakMlH: Number.NaN, massGh: Number.NaN, massGYear: Number.NaN };
+  }
+  const deltaPpm = finalPpm - initialPpm;
+  const leakM3h = deltaPpm / 1000000 * (coverVolumeM3 - objectVolumeM3) / hours;
+  const massGh = leakM3h * sf6DensityKgM3(1.01325, temperatureC) * 1000;
+  return { deltaPpm, leakMlH: leakM3h * 1000000, massGh, massGYear: massGh * 24 * 365 };
+}
+
+export function convertUnits(bar: number, temperatureC: number, liters: number) {
+  if (bar < 0 || temperatureC <= -273.15 || liters < 0) return { kpa: Number.NaN, psi: Number.NaN, mbar: Number.NaN, f: Number.NaN, k: Number.NaN, m3: Number.NaN, ft3: Number.NaN, gallons: Number.NaN };
+  return { kpa: bar * 100, psi: bar * 14.5038, mbar: bar * 1000, f: temperatureC * 1.8 + 32, k: temperatureC + 273.15, m3: liters / 1000, ft3: liters * 0.0353147, gallons: liters * 0.264172 };
 }
 
 function pipeConductanceM3h(diameterMm: number, lengthM: number, averagePressureMbar: number) {
@@ -119,21 +161,7 @@ function effectiveSpeedM3h(pumpSpeedM3h: number, lineConductanceM3h: number) {
   return 1 / (1 / pump + 1 / conductance);
 }
 
-function pumpSpeedPressureFactor(pressureMbar: number) {
-  const pressure = clampPositive(pressureMbar, 1);
-
-  if (pressure >= 50) return 0.85;
-  if (pressure >= 1) {
-    return 0.45 + 0.4 * (Math.log10(pressure) / Math.log10(50));
-  }
-  if (pressure >= 0.1) {
-    return 0.25 + 0.2 * (Math.log10(pressure / 0.1));
-  }
-
-  return 0.2;
-}
-
-function pumpDownTimeWithLine({
+export function pumpDownTimeWithLine({
   volumeLiters,
   initialPressureMbar,
   targetPressureMbar,
@@ -150,10 +178,15 @@ function pumpDownTimeWithLine({
   lineLengthM: number;
   fieldFactor: number;
 }) {
-  const volumeM3 = clampPositive(volumeLiters, 1) / 1000;
-  const pStart = clampPositive(initialPressureMbar, 1013);
-  const pEnd = Math.min(clampPositive(targetPressureMbar, 1), pStart * 0.999);
-  const correctionFactor = clampPositive(fieldFactor, 2.8);
+  if (![volumeLiters, initialPressureMbar, targetPressureMbar, pumpSpeedM3h, diameterMm, lineLengthM, fieldFactor].every(Number.isFinite) ||
+      volumeLiters <= 0 || initialPressureMbar <= 0 || targetPressureMbar <= 0 || targetPressureMbar >= initialPressureMbar ||
+      pumpSpeedM3h <= 0 || diameterMm <= 0 || lineLengthM <= 0 || fieldFactor < 1) {
+    return { timeHours: Number.NaN, idealTimeHours: Number.NaN, averageEffectiveSpeed: Number.NaN, minEffectiveSpeed: Number.NaN, startConductance: Number.NaN, finalConductance: Number.NaN, correctionFactor: Number.NaN, pumpdownFactor: Number.NaN, pressureReduction: Number.NaN };
+  }
+  const volumeM3 = volumeLiters / 1000;
+  const pStart = initialPressureMbar;
+  const pEnd = targetPressureMbar;
+  const correctionFactor = fieldFactor;
   const steps = 48;
   let idealTimeHours = 0;
   let minEffectiveSpeed = Number.POSITIVE_INFINITY;
@@ -164,8 +197,7 @@ function pumpDownTimeWithLine({
     const lower = pStart * Math.pow(pEnd / pStart, (index + 1) / steps);
     const averagePressure = (upper + lower) / 2;
     const conductance = pipeConductanceM3h(diameterMm, lineLengthM, averagePressure);
-    const pressureLimitedPumpSpeed = pumpSpeedM3h * pumpSpeedPressureFactor(averagePressure);
-    const speed = effectiveSpeedM3h(pressureLimitedPumpSpeed, conductance);
+    const speed = effectiveSpeedM3h(pumpSpeedM3h, conductance);
     idealTimeHours += (volumeM3 / speed) * Math.log(upper / lower);
     minEffectiveSpeed = Math.min(minEffectiveSpeed, speed);
     finalConductance = conductance;
@@ -253,23 +285,7 @@ function RecoveryCalculator() {
   const [flow, setFlow] = useState("35");
 
   const result = useMemo(() => {
-    const volumeLiters = clampPositive(toNumber(volume), 1);
-    const pressureBar = clampPositive(toNumber(pressure), 1);
-    const temperatureC = toNumber(temperature, 20);
-    const vacuumMbar = clampPositive(toNumber(vacuum), 1);
-    const flowM3h = clampPositive(toNumber(flow), 1);
-    const initialMass = sf6MassKg(volumeLiters, pressureBar, temperatureC);
-    const residualMass = sf6MassKg(volumeLiters, vacuumMbar / 1000, temperatureC);
-    const recoveryRatio = Math.max(initialMass - residualMass, 0) / Math.max(initialMass, 1);
-    const timeHours = (volumeLiters / 1000 / flowM3h) * Math.log((pressureBar * 1000) / vacuumMbar);
-
-    return {
-      initialMass,
-      residualMass,
-      recoveredMass: Math.max(initialMass - residualMass, 0),
-      recoveryRatio,
-      timeHours,
-    };
+    return recoveryEstimate(Number(volume), Number(pressure), Number(temperature), Number(vacuum), Number(flow));
   }, [flow, pressure, temperature, vacuum, volume]);
 
   const selectionMessage = [
@@ -353,6 +369,8 @@ function VacuumCalculator() {
   const [fieldFactor, setFieldFactor] = useState("2.8");
 
   const result = useMemo(() => {
+    const valid = Number(volume) > 0 && Number(initialPressure) > 0 && Number(targetPressure) > 0 && Number(targetPressure) < Number(initialPressure) && Number(pumpSpeed) > 0 && Number(lineDiameter) > 0 && Number(lineLength) > 0 && Number(fieldFactor) >= 1;
+    if (!valid) return { timeHours: Number.NaN, idealTimeHours: Number.NaN, averageEffectiveSpeed: Number.NaN, minEffectiveSpeed: Number.NaN, startConductance: Number.NaN, finalConductance: Number.NaN, correctionFactor: Number.NaN, pumpdownFactor: Number.NaN, pressureReduction: Number.NaN };
     return pumpDownTimeWithLine({
       volumeLiters: clampPositive(toNumber(volume), 1),
       initialPressureMbar: clampPositive(toNumber(initialPressure), 1013),
@@ -453,10 +471,10 @@ function VacuumCalculator() {
           </div>
         </div>
         <div className="grid gap-4">
-          <ResultCard label="Estimated field evacuation time" value={`${format(result.timeHours * 60, 1)} min`} note="Includes pump curve and field correction." />
-          <ResultCard label="Technical minimum time" value={`${format(result.idealTimeHours * 60, 1)} min`} note="Clean, tight system without moisture delay." />
-          <ResultCard label="Average effective pumping speed" value={`${format(result.averageEffectiveSpeed, 1)} m3/h`} note="Corrected speed after line and site losses." />
-          <ResultCard label="Low-pressure effective speed" value={`${format(result.minEffectiveSpeed, 1)} m3/h`} note="Limited by pump curve, connector and hose conductance." />
+          <ResultCard label="Scenario-adjusted evacuation time" value={`${format(result.timeHours * 60, 1)} min`} note="Line model multiplied by the selected field factor." />
+          <ResultCard label="Line-model baseline time" value={`${format(result.idealTimeHours * 60, 1)} min`} note="Assumes constant rated pump speed and a clean, tight system." />
+          <ResultCard label="Average effective pumping speed" value={`${format(result.averageEffectiveSpeed, 1)} m3/h`} note="Scenario-adjusted average, including the field factor." />
+          <ResultCard label="Lowest modeled effective speed" value={`${format(result.minEffectiveSpeed, 1)} m3/h`} note="Limited by rated pump speed and estimated hose conductance." />
           <ResultCard label="Line conductance near target" value={`${format(result.finalConductance, 1)} m3/h`} />
           <ResultCard label="Field correction" value={`${format(result.correctionFactor, 1)} x`} />
           <ResultCard label="Pressure reduction" value={`${format(result.pressureReduction, 2)}%`} />
@@ -468,8 +486,10 @@ function VacuumCalculator() {
           <p>
             Evacuation is calculated in pressure steps with <code>t = (V / S_eff) x ln(P1 / P2)</code>.
             Effective speed uses the series relation <code>1 / S_eff = 1 / S_pump + 1 / C_line</code>.
-            Pump speed is reduced as pressure drops, then a field correction is applied for self-sealing
-            couplings, valves, hose bends, leakage, moisture release, and internal dead volume.
+            The baseline assumes constant rated pump speed and estimates straight-hose conductance using air properties.
+            The field factor is a user-selected scenario allowance for couplings, valves, moisture and dead volume;
+            its presets are illustrative, not a measured pump curve. Use manufacturer speed curves and measured
+            system conductance for equipment selection.
           </p>
         </FormulaNote>
         <Link
@@ -489,6 +509,7 @@ function DensityCalculator() {
   const [volume, setVolume] = useState("1000");
 
   const result = useMemo(() => {
+    if (Number(pressure) <= 0 || Number(volume) <= 0 || Number(temperature) <= -273.15) return { density: Number.NaN, mass: Number.NaN };
     const density = sf6DensityKgM3(clampPositive(toNumber(pressure), 1), toNumber(temperature, 20));
     const mass = density * (clampPositive(toNumber(volume), 1) / 1000);
     return { density, mass };
@@ -523,15 +544,16 @@ function HumidityCalculator() {
   const [ppmv, setPpmv] = useState("100");
 
   const result = useMemo(() => {
+    if (Number(pressure) <= 0 || Number(dewPoint) < -100 || Number(dewPoint) > 100 || Number(ppmv) <= 0 || Number(ppmv) >= 1000000) return { ppmvFromDew: Number.NaN, ppmwFromDew: Number.NaN, dewFromPpmv: Number.NaN, ppmw: Number.NaN };
     const pressureBar = clampPositive(toNumber(pressure), 1);
     const dew = toNumber(dewPoint, -40);
     const concentration = clampPositive(toNumber(ppmv), 1);
     const calculatedPpmv = ppmvFromDewPoint(dew, pressureBar);
     return {
       ppmvFromDew: calculatedPpmv,
-      ppmwFromDew: calculatedPpmv / 8.1,
+      ppmwFromDew: ppmwFromPpmv(calculatedPpmv),
       dewFromPpmv: dewPointFromPpmv(concentration, pressureBar),
-      ppmw: concentration / 8.1,
+      ppmw: ppmwFromPpmv(concentration),
     };
   }, [dewPoint, ppmv, pressure]);
 
@@ -545,15 +567,16 @@ function HumidityCalculator() {
         </div>
         <div className="grid gap-4">
           <ResultCard label="Dew point to ppmv" value={`${format(result.ppmvFromDew, 1)} ppmv`} />
-          <ResultCard label="Dew point to ppmw" value={`${format(result.ppmwFromDew, 1)} ppmw`} note="Uses SF6 relation ppmv = ppmw x 8.1." />
+          <ResultCard label="Dew point to ppmw" value={`${format(result.ppmwFromDew, 1)} ppmw`} note="Calculated from water and SF6 molar masses." />
           <ResultCard label="ppmv to dew point" value={`${format(result.dewFromPpmv, 1)} C`} />
           <ResultCard label="ppmv to ppmw" value={`${format(result.ppmw, 1)} ppmw`} />
         </div>
       </div>
       <FormulaNote title="Formula used">
         <p>
-          Dew point conversion uses saturation water vapor pressure and gas pressure. The ppmw relation uses
-          the common SF6 approximation <code>ppmv = ppmw x 8.1</code>.
+          Dew point conversion uses saturation water vapor pressure and absolute gas pressure. Below 0 C,
+          the saturation relation is over ice (frost point). ppmw is calculated as a water mass fraction
+          using the molar masses of water and SF6.
         </p>
       </FormulaNote>
     </div>
@@ -569,19 +592,7 @@ function LeakCalculator() {
   const [temperature, setTemperature] = useState("20");
 
   const result = useMemo(() => {
-    const deltaPpm = Math.max(toNumber(final) - toNumber(initial), 0);
-    const freeVolumeM3 = Math.max(toNumber(coverVolume) - toNumber(objectVolume), 0.001);
-    const hours = clampPositive(toNumber(duration), 1);
-    const leakM3h = (deltaPpm / 1000000) * freeVolumeM3 / hours;
-    const density = sf6DensityKgM3(1.01325, toNumber(temperature, 20));
-    const massGh = leakM3h * density * 1000;
-
-    return {
-      deltaPpm,
-      leakMlH: leakM3h * 1000000,
-      massGh,
-      massGYear: massGh * 24 * 365,
-    };
+    return leakEstimate(Number(initial), Number(final), Number(coverVolume), Number(objectVolume), Number(duration), Number(temperature));
   }, [coverVolume, duration, final, initial, objectVolume, temperature]);
 
   return (
@@ -605,7 +616,9 @@ function LeakCalculator() {
       <FormulaNote title="Formula used">
         <p>
           The concentration rise is converted into leaked gas volume by <code>Vleak = delta ppm / 1,000,000 x Vfree</code>.
-          The mass flow is then estimated from SF6 density at ambient pressure.
+          The mass flow is then estimated from ideal-gas SF6 density at 1.01325 bar absolute and the entered
+          temperature. This assumes a sealed, well-mixed cover with no background exchange; annual loss
+          assumes the measured rate continues for 8,760 hours.
         </p>
       </FormulaNote>
     </div>
@@ -618,19 +631,7 @@ function UnitConverter() {
   const [volumeL, setVolumeL] = useState("1000");
 
   const result = useMemo(() => {
-    const bar = toNumber(pressureBar, 1);
-    const tempC = toNumber(temperatureC, 20);
-    const liters = toNumber(volumeL, 1000);
-    return {
-      kpa: bar * 100,
-      psi: bar * 14.5038,
-      mbar: bar * 1000,
-      f: tempC * 1.8 + 32,
-      k: tempC + 273.15,
-      m3: liters / 1000,
-      ft3: liters * 0.0353147,
-      gallons: liters * 0.264172,
-    };
+    return convertUnits(Number(pressureBar), Number(temperatureC), Number(volumeL));
   }, [pressureBar, temperatureC, volumeL]);
 
   return (

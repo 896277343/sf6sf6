@@ -6,6 +6,7 @@ import { ArrowRight, Calculator, CheckCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { siteConfig } from "@/site.config";
 import { Sf6CalculatorClient } from "./sf6-calculator-client";
+import "./calculator-theme.css";
 
 export const metadata: Metadata = {
   title: `SF6 Calculator | Recovery, Vacuum, Density, Humidity and Leak Rate`,
@@ -46,7 +47,7 @@ export const metadata: Metadata = {
 
 export default function Sf6CalculatorPage() {
   return (
-    <div className="min-h-screen">
+    <div className="sf6-calculator min-h-screen">
       <Script id="sf6-calculator-schema" type="application/ld+json">
         {JSON.stringify({
           "@context": "https://schema.org",

@@ -6,18 +6,16 @@ import { useRef } from "react";
 
 import { mainMenu, contentMenu, menuLabel } from "@/menu.config";
 import { siteConfig } from "@/site.config";
-import { useI18n } from "@/components/i18n/provider";
 import { T } from "@/components/i18n/text";
 
 export function MobileNav() {
-  const { t } = useI18n();
   const menuRef = useRef<HTMLDetailsElement>(null);
   const closeMenu = () => {
     if (menuRef.current) menuRef.current.open = false;
   };
 
   return (
-    <details ref={menuRef} className="relative md:hidden">
+    <details ref={menuRef} className="relative lg:hidden">
       <summary className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-md border bg-white text-slate-900 marker:content-none">
         <Menu className="h-5 w-5" />
         <span className="sr-only"><T id="f2fca5f984057b8d" /></span>
@@ -38,13 +36,13 @@ export function MobileNav() {
                   onClick={closeMenu}
                   className="block rounded-md px-2 py-2.5 text-base text-slate-900 hover:bg-slate-50"
                 >
-                  {t(key as Parameters<typeof t>[0]) || menuLabel(key)}
+                  {menuLabel(key)}
                 </Link>
               ))}
             </div>
           </div>
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">KC Induction</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">SF6SF6</h3>
             <div className="mt-3 space-y-1 border-t pt-3">
               {Object.entries(contentMenu).map(([key, href]) => (
                 <Link
@@ -53,7 +51,7 @@ export function MobileNav() {
                   onClick={closeMenu}
                   className="block rounded-md px-2 py-2.5 text-base text-slate-900 hover:bg-slate-50"
                 >
-                  {t(key as Parameters<typeof t>[0]) || menuLabel(key)}
+                  {menuLabel(key)}
                 </Link>
               ))}
             </div>

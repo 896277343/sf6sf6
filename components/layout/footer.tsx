@@ -3,7 +3,6 @@
 import { Section, Container } from "@/components/craft";
 import { mainMenu, contentMenu, menuLabel } from "@/menu.config";
 import { siteConfig } from "@/site.config";
-import Image from "next/image";
 import Link from "@/components/i18n/link";
 import { useI18n } from "@/components/i18n/provider";
 import { T, TV } from "@/components/i18n/text";
@@ -11,19 +10,13 @@ import { T, TV } from "@/components/i18n/text";
 export function Footer() {
   const { t } = useI18n();
   return (
-    <footer className="bg-[#050b11] text-slate-300">
+    <footer className="bg-[#303a34] text-[#d7ddd5]">
       <Section>
         <Container className="grid md:grid-cols-[1.5fr_0.5fr_0.5fr] gap-12">
           <div className="flex flex-col gap-6 not-prose">
             <Link href="/">
               <h3 className="sr-only">{siteConfig.site_name}</h3>
-              <Image
-                src={siteConfig.brand.logoPath}
-                alt="Logo"
-                width={210}
-                height={68}
-                className="h-14 w-auto"
-              />
+              <span className="font-[family-name:var(--font-display)] text-4xl font-normal text-white">SF6SF6</span>
             </Link>
             <div className="space-y-3">
               <p><TV>{siteConfig.site_description}</TV></p>
@@ -40,19 +33,19 @@ export function Footer() {
                 key={href}
                 href={href}
               >
-                {t(key as Parameters<typeof t>[0]) || menuLabel(key)}
+                {menuLabel(key)}
               </Link>
             ))}
           </div>
           <div className="flex flex-col gap-2 text-sm">
-            <h2 className="font-medium text-base">KC Induction</h2>
+            <h2 className="font-medium text-base">SF6SF6</h2>
             {Object.entries(contentMenu).map(([key, href]) => (
               <Link
                 className="hover:underline underline-offset-4"
                 key={href}
                 href={href}
               >
-                {t(key as Parameters<typeof t>[0]) || menuLabel(key)}
+                {menuLabel(key)}
               </Link>
             ))}
           </div>

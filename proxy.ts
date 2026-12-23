@@ -4,6 +4,15 @@ import { defaultLocale, isLocale } from "@/lib/i18n/config";
 
 const protectedRoutes = ["/admin"];
 const removedContentRoutes = ["/posts", "/pages"];
+const oldInductionRoutes = [
+  "/custom-induction-heating-lines", "/fifth-generation-digital-induction-heating-power-supply",
+  "/high-frequency-induction-power-supply", "/induction-brazing-system",
+  "/induction-forging-equipment", "/induction-hardening-machine",
+  "/induction-heating-system-comparison", "/induction-pipe-bending-machine",
+  "/induction-pipe-heating", "/industrial-induction-heating-systems",
+  "/medium-frequency-induction-power-supply", "/ultra-high-frequency-induction-power-supply",
+  "/ultrasonic-frequency-induction-power-supply",
+];
 
 export function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
@@ -12,7 +21,12 @@ export function proxy(request: NextRequest) {
     ? `/${pathname.split("/").slice(2).join("/")}`
     : pathname;
 
-  if (removedContentRoutes.some((route) => publicPath === route || publicPath.startsWith(`${route}/`))) {
+  if (publicPath === "/solutions" || publicPath === "/why-us" || publicPath === "/about" || publicPath === "/projects" || publicPath.startsWith("/projects/")) {
+    const destination = publicPath === "/solutions" || publicPath.startsWith("/projects") ? "/applications" : "/factory-quality";
+    return NextResponse.redirect(new URL(destination, request.url), 308);
+  }
+
+  if (removedContentRoutes.some((route) => publicPath === route || publicPath.startsWith(`${route}/`)) || oldInductionRoutes.includes(publicPath)) {
     return new NextResponse("This legacy content is no longer available.", {
       status: 410,
       headers: {

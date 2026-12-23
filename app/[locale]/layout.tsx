@@ -3,6 +3,10 @@ import { T, TV } from "@/components/i18n/text";
 import React from "react";
 import Script from "next/script";
 import "../globals.css";
+import "./products/product-detail.css";
+import "@fontsource/pt-sans/latin-400.css";
+import "@fontsource/pt-sans/latin-700.css";
+import "@fontsource/russo-one/latin-400.css";
 
 import { Nav } from "@/components/layout/nav";
 import { Footer } from "@/components/layout/footer";
@@ -29,7 +33,7 @@ export const metadata: Metadata = {
     template: "%s | " + siteConfig.site_name,
   },
   description: siteConfig.site_description,
-  keywords: ["digital induction heating power supply", "induction heating energy monitoring", "induction heating", "induction heating machine", "induction heating solutions", "induction brazing", "induction hardening", "induction forging"],
+  keywords: ["SF6 gas equipment", "SF6 leak detector", "SF6 gas analyzer", "SF6 service cart", "SF6 gas recovery"],
   authors: [{ name: siteConfig.brand.legalName }],
   metadataBase: new URL(siteConfig.site_domain),
   openGraph: {
@@ -38,7 +42,7 @@ export const metadata: Metadata = {
     description: siteConfig.site_description,
     siteName: siteConfig.site_name,
     images: [{
-      url: "/opengraph-image.jpeg",
+      url: "/pics/products/SF6-handling-h.webp",
       width: 1200,
       height: 630,
       alt: siteConfig.site_name,
@@ -48,7 +52,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: siteConfig.site_name,
     description: siteConfig.site_description,
-    images: ["/twitter-image.jpeg"],
+    images: ["/pics/products/SF6-handling-h.webp"],
   },
 };
 

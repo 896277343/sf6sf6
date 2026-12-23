@@ -103,7 +103,7 @@ export default function ProductContent() {
   const faqItems = createProductFaqs(product);
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="sf6-product min-h-screen bg-white">
       {/* Structured Data for SEO */}
       <Script id="product-schema" type="application/ld+json">
         {JSON.stringify(buildProductSchema({

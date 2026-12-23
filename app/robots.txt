@@ -2,7 +2,7 @@ User-agent: *
 Allow: /
 
 # Sitemap
-Sitemap: https://www.kc-induction.com/sitemap.xml
+Sitemap: https://sf6sf6.com/sitemap.xml
 
 # Disallow specific paths
 Disallow: /admin/

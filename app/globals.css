@@ -16,8 +16,10 @@
 }
 
 @theme {
+    --font-display: "Russo One";
+    --font-body: "PT Sans", "Segoe UI", Arial, sans-serif;
     --font-sans:
-        ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif,
+        "PT Sans", "Segoe UI", Arial, sans-serif,
         "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol",
         "Noto Color Emoji";
 

@@ -1,0 +1,10 @@
+.sf6-calculator { background:#f2f1ed; color:#242925; font-family:var(--font-body); }
+.sf6-calculator h1,.sf6-calculator h2,.sf6-calculator h3 { font-family:var(--font-display),Arial,sans-serif; font-weight:400; line-height:1.15; }
+.sf6-calculator > section:first-of-type { background:#303a34; }
+.sf6-calculator .bg-blue-800,.sf6-calculator .bg-blue-900 { background:#b54d36; }
+.sf6-calculator .bg-blue-50,.sf6-calculator .bg-slate-50 { background:#e9ebe5; }
+.sf6-calculator .text-blue-50 { color:#e5e9e3; }
+.sf6-calculator .text-blue-800,.sf6-calculator .text-blue-900,.sf6-calculator .text-blue-950 { color:#963c2a; }
+.sf6-calculator .border-blue-100,.sf6-calculator .border-blue-200,.sf6-calculator .border-blue-800 { border-color:#b54d36; }
+.sf6-calculator .rounded-lg,.sf6-calculator .rounded-md,.sf6-calculator .rounded-full { border-radius:2px; }
+.sf6-calculator a:focus-visible,.sf6-calculator button:focus-visible,.sf6-calculator input:focus-visible { outline:2px solid #b54d36; outline-offset:2px; }
